@@ -3,45 +3,56 @@ package com.example.lr5
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.lr5.ui.theme.LR5Theme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.room.Room
+import com.example.lr5.data.local.database.AppDatabase
+import com.example.lr5.data.datastore.SearchPreferences
+import com.example.lr5.data.repository.FlightRepositoryImpl
+import com.example.lr5.domain.usecase.*
+import com.example.lr5.ui.screen.FlightSearchScreen
+import com.example.lr5.ui.viewmodel.FlightViewModel
+import com.example.lr5.ui.viewmodel.FlightViewModelFactory
+import com.example.lr5.ui.theme.FlightSearchTheme
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+
+        val db = Room.databaseBuilder(
+            applicationContext,
+            AppDatabase::class.java,
+            "flight_search.db"
+        )
+            .createFromAsset("database/flight_search.db")
+            .build()
+
+        val repository = FlightRepositoryImpl(
+            airportDao = db.airportDao(),
+            favoriteDao = db.favoriteDao()
+        )
+
+        val preferences = SearchPreferences(applicationContext)
+
+        val searchAirportsUseCase = SearchAirportsUseCase(repository)
+        val getFlightsUseCase = GetFlightsUseCase(repository)
+        val getFavoritesUseCase = GetFavoritesUseCase(repository)
+        val toggleFavoriteUseCase = ToggleFavoriteUseCase(repository)
+
+        val factory = FlightViewModelFactory(
+            searchAirportsUseCase,
+            getFlightsUseCase,
+            getFavoritesUseCase,
+            toggleFavoriteUseCase,
+            preferences
+        )
+
         setContent {
-            LR5Theme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            FlightSearchTheme {
+                val viewModel: FlightViewModel = viewModel(factory = factory)
+
+                FlightSearchScreen(viewModel = viewModel)
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    LR5Theme {
-        Greeting("Android")
     }
 }
